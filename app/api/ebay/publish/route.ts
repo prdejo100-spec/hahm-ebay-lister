@@ -3,6 +3,7 @@ import { validationMessage } from "@/lib/validation";
 import { NextRequest, NextResponse } from "next/server";
 import { EBAY_COOKIE, accessTokenFromCookie } from "@/lib/ebay/session";
 import { guardApiRequest } from "@/lib/api-guard";
+import { managedEbayConnections, saveEbayListingId } from "@/lib/ebay/connection-store";
 import { publishListing } from "@/lib/ebay/publish";
 import type { PublishInput } from "@/lib/ebay/publish";
 
@@ -60,6 +61,15 @@ async function handle(req: NextRequest) {
 
   try {
     const result = await publishListing(accessToken, body);
+    if (managedEbayConnections() && result.listingId && (result.success || result.alreadyListed)) {
+      try {
+        await saveEbayListingId(req.cookies.get(EBAY_COOKIE)?.value, body.sku, result.listingId);
+      } catch {
+        // eBay may already have published the listing. Report that outcome even
+        // if saving its ID failed, so the UI does not encourage duplicate posts.
+        result.warnings = [...(result.warnings ?? []), "eBay returned a listing ID, but the app could not save it."];
+      }
+    }
     // A failed publish is a business outcome (eBay rejected the listing), not a
     // server error. Return 422 so it can't be confused with Vercel's own
     // platform 502 (function crash/timeout). The client keys off `success`, not

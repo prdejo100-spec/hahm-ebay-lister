@@ -127,16 +127,10 @@ and redeploy with `vercel --prod`.
 5. On the live site, click **Connect eBay**, approve on eBay, and paste the URL
    from eBay's confirmation page back into the app. Done (lasts ~18 months).
 
-> **"Marketplace account deletion" compliance.** When you create a production
-> keyset, eBay flags it **"not compliant"** and asks for a *Marketplace account
-> deletion/closure notification endpoint*. This app stores **no** eBay user data on
-> a server — your token lives only in an encrypted cookie in your own browser — so
-> you don't need an endpoint. Instead, take eBay's exemption: in the developer
-> portal under *Alerts & Notifications → Marketplace account deletion*, toggle ON
-> **Exempted from Marketplace Account Deletion / Not persisting eBay data** and
-> submit it. (Describe your setup honestly — eBay penalizes false exemptions.) Do
-> this **before** your first production API call. Only if eBay won't accept the
-> exemption do you need to host an endpoint.
+> **Marketplace account deletion compliance.** For the notification workflow,
+> use the [managed eBay connection setup](docs/EBAY-ACCOUNT-DELETION.md).
+> eBay also offers an exemption for eligible apps. Verify eligibility with
+> eBay before submitting an exemption for a deployment.
 
 ---
 

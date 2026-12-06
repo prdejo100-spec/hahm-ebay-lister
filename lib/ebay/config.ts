@@ -31,6 +31,9 @@ export const EBAY_SCOPES = [
   "https://api.ebay.com/oauth/api_scope/sell.inventory",
   "https://api.ebay.com/oauth/api_scope/sell.account",
   "https://api.ebay.com/oauth/api_scope/sell.fulfillment",
+  ...(process.env.EBAY_MANAGED_CONNECTIONS === "true"
+    ? ["https://api.ebay.com/oauth/api_scope/commerce.identity.readonly"]
+    : []),
 ].join(" ");
 
 export interface EbayCreds {

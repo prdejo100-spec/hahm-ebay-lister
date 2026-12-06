@@ -4,6 +4,7 @@
 // Short-lived access tokens are minted on demand from it, so nothing sensitive
 // is exposed to the browser and there's no database to manage.
 
+import { managedEbayConnections, readEbayConnection, saveEbayConnection } from "./connection-store";
 import { refreshAccessToken } from "./oauth";
 
 export const EBAY_COOKIE = "ebay_conn";
@@ -55,6 +56,8 @@ export async function openConnection(
   sealed: string | undefined
 ): Promise<Connection | null> {
   if (!sealed) return null;
+  if (managedEbayConnections()) sealed = (await readEbayConnection(sealed)) ?? undefined;
+  if (!sealed) return null;
   try {
     const raw = Buffer.from(sealed, "base64url");
     const iv = raw.subarray(0, 12);
@@ -68,6 +71,14 @@ export async function openConnection(
   } catch {
     return null;
   }
+}
+
+export async function createEbaySession(accessToken: string, refreshToken: string, expiresIn?: number) {
+  const connection = connectionFromToken(refreshToken, expiresIn);
+  const sealed = await sealConnection(connection);
+  return managedEbayConnections()
+    ? saveEbayConnection(accessToken, sealed, connection.refreshExpiresAt)
+    : sealed;
 }
 
 // Build a Connection from a fresh token-exchange response.
@@ -87,6 +98,7 @@ export async function accessTokenFromCookie(
 ): Promise<string | null> {
   const conn = await openConnection(sealed);
   if (!conn) return null;
+  if (managedEbayConnections()) return (await refreshAccessToken(conn.refreshToken)).access_token;
   const cached = tokenCache.get(conn.refreshToken);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
   const token = await refreshAccessToken(conn.refreshToken);

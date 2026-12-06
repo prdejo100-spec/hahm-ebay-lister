@@ -5,8 +5,7 @@ import {
   EBAY_COOKIE,
   EBAY_COOKIE_MAX_AGE,
   EBAY_STATE_COOKIE,
-  connectionFromToken,
-  sealConnection,
+  createEbaySession,
 } from "@/lib/ebay/session";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +39,8 @@ export async function GET(req: NextRequest) {
     if (!token.refresh_token) {
       throw new Error("eBay did not return a refresh token.");
     }
-    const sealed = await sealConnection(
-      connectionFromToken(token.refresh_token, token.refresh_token_expires_in)
+    const sealed = await createEbaySession(
+      token.access_token, token.refresh_token, token.refresh_token_expires_in,
     );
     const res = NextResponse.redirect(appUrl(req, "/?ebay=connected"));
     res.cookies.set(EBAY_COOKIE, sealed, {

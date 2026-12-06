@@ -88,3 +88,12 @@ export async function apiPost(path: string, body: unknown): Promise<Response> {
   }
   return res;
 }
+
+// Background reads use the saved access code without opening a dialog.
+export function apiGet(path: string): Promise<Response> {
+  const code = storedCode();
+  return fetch(path, {
+    cache: "no-store",
+    headers: code ? { "x-app-secret": code } : {},
+  });
+}

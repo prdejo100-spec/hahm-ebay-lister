@@ -20,7 +20,7 @@ import {
 } from "@/lib/draft-store";
 import { processFiles } from "@/lib/intake";
 import { draftIssues } from "@/lib/client-review";
-import { apiPost } from "@/lib/api-client";
+import { apiGet, apiPost } from "@/lib/api-client";
 import {
   getAnalysisEffort,
   getAnalysisModel,
@@ -107,6 +107,7 @@ export default function Home() {
   const [ebayConnected, setEbayConnected] = useState(false);
   const [restored, setRestored] = useState(false);
   const [saveStatus, setSaveStatus] = useState("Loading saved work…");
+  const managedEbay = useRef(false);
   const [readOnly, setReadOnly] = useState(false);
   const inFlight = useRef(new Set<string>());
   const queueBusy = useRef(false);
@@ -217,7 +218,7 @@ export default function Home() {
         skuStart,
         step,
         updatedAt: Date.now(),
-      })
+      }, managedEbay.current)
         .then(() => {
           if (current) setSaveStatus("Saved on this device");
         })
@@ -251,20 +252,49 @@ export default function Home() {
 
   // Keep eBay connection status in sync (also after the connect bar updates).
   useEffect(() => {
-    const check = () =>
-      fetch("/api/ebay/status", { cache: "no-store" })
+    if (!restored) return;
+    let active = true;
+    let request = 0;
+    const check = () => {
+      const current = ++request;
+      return fetch("/api/ebay/status", { cache: "no-store" })
         .then((r) => r.json())
-        .then((d) => setEbayConnected(Boolean(d.connected)))
-        .catch(() => setEbayConnected(false));
+        .then(async (d) => {
+          if (!active || current !== request) return;
+          setEbayConnected(Boolean(d.connected));
+          managedEbay.current = d.managed === true;
+          if (!managedEbay.current) return;
+          if (!d.connected) {
+            setGroups((groups) => groups.some((g) => g.listingId)
+              ? groups.map((g) => ({ ...g, listingId: undefined }))
+              : groups);
+            return;
+          }
+          const response = await apiGet("/api/ebay/listing-ids");
+          if (!response.ok) return;
+          const { listings } = await response.json() as {
+            listings: { sku: string; listing_id: string }[];
+          };
+          if (!active || current !== request) return;
+          const ids = new Map(listings.map((item) => [item.sku, item.listing_id]));
+          setGroups((groups) => groups.map((g) =>
+            g.postStatus === "posted" && g.listingId !== ids.get(g.sku)
+              ? { ...g, listingId: ids.get(g.sku) }
+              : g,
+          ));
+        })
+        .catch(() => { if (active && current === request) setEbayConnected(false); });
+    };
     check();
     const onFocus = () => check();
     window.addEventListener("focus", onFocus);
     window.addEventListener("ebay-connection-changed", onFocus);
     return () => {
+      active = false;
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("ebay-connection-changed", onFocus);
     };
-  }, []);
+  }, [restored]);
 
   // ── Upload ──────────────────────────────────────────────
   const addFiles = useCallback(
@@ -826,7 +856,7 @@ export default function Home() {
           skuStart,
           step: "listings",
           updatedAt: Date.now(),
-        });
+        }, managedEbay.current);
         // 2. Publish with the eBay-hosted URLs (a few KB instead of megabytes).
         let data: {
           success: boolean;

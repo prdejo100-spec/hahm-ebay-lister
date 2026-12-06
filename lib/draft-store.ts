@@ -107,7 +107,7 @@ export async function loadDraft(
 }
 let queue: Promise<void> = Promise.resolve();
 const saved = new WeakSet<Photo>();
-export function saveDraft(draft: WorkspaceDraft): Promise<void> {
+export function saveDraft(draft: WorkspaceDraft, omitEbayIds = false): Promise<void> {
   queue = queue
     .catch(() => {})
     .then(async () => {
@@ -139,6 +139,9 @@ export function saveDraft(draft: WorkspaceDraft): Promise<void> {
           tx.objectStore("workspace").put(
             {
               ...draft,
+              groups: omitEbayIds
+                ? draft.groups.map((group) => ({ ...group, listingId: undefined }))
+                : draft.groups,
               photos: draft.photos.map((p) => ({
                 id: p.id,
                 analysisSelected: p.analysisSelected,

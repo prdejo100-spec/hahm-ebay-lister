@@ -156,6 +156,7 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
+    const pendingLock = new AbortController();
     let release: () => void = () => {};
     const restore = async () => {
       try {
@@ -179,27 +180,42 @@ export default function Home() {
         if (active) setRestored(true);
       }
     };
-    if (navigator.locks)
-      void navigator.locks.request(
-        "listing-writer-workspace",
-        { ifAvailable: true },
-        async (lock) => {
-          if (!active) return;
-          if (!lock) {
-            setReadOnly(true);
-            setRestored(true);
-            return;
-          }
-          await restore();
-          await new Promise<void>((resolve) => {
-            release = resolve;
-            if (!active) resolve();
-          });
-        },
-      );
-    else void restore();
+    const openWorkspace = async () => {
+      if (!active) return;
+      await restore();
+      if (!active) return;
+      setReadOnly(false);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+
+    if (navigator.locks) {
+      const lockName = "listing-writer-workspace";
+      void navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
+        if (!active) return;
+        if (lock) return openWorkspace();
+        setReadOnly(true);
+        setRestored(true);
+      }).then(async () => {
+        if (!active) return;
+        await navigator.locks.request(
+          lockName,
+          { signal: pendingLock.signal },
+          openWorkspace,
+        );
+      }).catch(() => {
+        if (!active) return;
+        setError("The workspace could not reopen automatically. Reload this tab to try again.");
+        setReadOnly(true);
+        setRestored(true);
+      });
+    } else {
+      void restore();
+    }
     return () => {
       active = false;
+      pendingLock.abort();
       release();
     };
   }, []);
@@ -984,8 +1000,11 @@ export default function Home() {
   if (readOnly)
     return (
       <main className="wrap">
-        This workspace is already open in another tab. Close that tab and reload
-        here to avoid conflicting edits.
+        <h1>Listing Writer</h1>
+        <EbayConnect />
+        <p role="status">
+          {error || "Waiting for the other Listing Writer tab to close. Your drafts will open here automatically."}
+        </p>
       </main>
     );
   return (

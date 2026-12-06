@@ -26,13 +26,22 @@ const keys = new Map<string, { key: KeyObject; digest: string; expiresAt: number
 async function publicKey(id: string) {
   const cached = keys.get(id);
   if (cached && cached.expiresAt > Date.now()) return cached;
-  const token = await appToken();
+  const token = await appToken().catch((error: unknown) => {
+    const status = error instanceof Error
+      ? /^eBay app token failed \((\d{3})\)$/.exec(error.message)?.[1]
+      : undefined;
+    console.warn("[ebay account deletion] application token unavailable", { status });
+    throw error;
+  });
   const result = await boundedFetch(
     `https://api.ebay.com/commerce/notification/v1/public_key/${id}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   if (result.status === 404) return null;
-  if (!result.ok) throw new Error("Could not retrieve the eBay verification key.");
+  if (!result.ok) {
+    console.warn("[ebay account deletion] public key lookup rejected", { status: result.status });
+    throw new Error("Could not retrieve the eBay verification key.");
+  }
   const { key, digest } = z.object({
     key: z.string(),
     digest: z.enum(["SHA1", "SHA256"]),
@@ -73,6 +82,7 @@ export async function POST(req: NextRequest) {
   const bytes = Buffer.from(await req.arrayBuffer());
   if (bytes.length > 16_384) return new NextResponse(null, { status: 413 });
 
+  let stage = "signature verification";
   try {
     let message: unknown;
     try {
@@ -89,9 +99,12 @@ export async function POST(req: NextRequest) {
       return new NextResponse(null, { status: 412 });
     const parsed = notificationSchema.safeParse(message);
     if (!parsed.success) return new NextResponse(null, { status: 400 });
+    stage = "database deletion";
     await deleteEbayAccountData(parsed.data.notification.data.userId);
     return new NextResponse(null, { status: 204 });
   } catch {
+    // Record the stage without logging credentials, signatures or account data.
+    console.error("[ebay account deletion] notification processing failed", { stage });
     // Return a failure so eBay retries when key retrieval or deletion fails.
     return new NextResponse(null, { status: 503 });
   }

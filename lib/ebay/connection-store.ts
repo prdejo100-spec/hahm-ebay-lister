@@ -65,11 +65,39 @@ export async function deleteEbayConnection(handle?: string) {
 }
 
 export async function deleteEbayAccountData(userId: string) {
-  const { error } = await connections()
-    .delete()
-    .eq("environment", environment())
-    .eq("account_key", accountKey(userId));
-  if (error) throw new Error("Could not delete the eBay account data.");
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  const sessionSecret = process.env.SESSION_SECRET;
+  if (!url || !key || !sessionSecret || sessionSecret.length < 32) {
+    console.warn("[ebay account deletion] database configuration incomplete", {
+      hasUrl: Boolean(url),
+      hasKey: Boolean(key),
+      sessionSecretValid: Boolean(sessionSecret && sessionSecret.length >= 32),
+    });
+    throw new Error("The eBay database is not configured.");
+  }
+
+  let request;
+  try {
+    request = connections()
+      .delete()
+      .eq("environment", environment())
+      .eq("account_key", accountKey(userId));
+  } catch (error) {
+    console.warn("[ebay account deletion] database client initialization failed", {
+      errorName: error instanceof TypeError ? "TypeError" : "Error",
+      hasNativeWebSocket: typeof WebSocket !== "undefined",
+    });
+    throw error;
+  }
+
+  const { error, status } = await request;
+  if (error) {
+    const code = /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(error.code) ? error.code : undefined;
+    const transportCode = /(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|UND_ERR_CONNECT_TIMEOUT)/.exec(error.details ?? "")?.[0];
+    console.warn("[ebay account deletion] database request failed", { status, code, transportCode });
+    throw new Error("Could not delete the eBay account data.");
+  }
 }
 
 export async function saveEbayListingId(handle: string | undefined, sku: string, listingId: string) {

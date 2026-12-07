@@ -7,6 +7,7 @@ import type { PublishResult } from "./publish";
 
 interface PrivateListing {
   sku: string;
+  draftId?: string;
   title: string;
   description: string;
   conditionId: string;
@@ -132,8 +133,11 @@ export async function publishPrivateListing(accessToken: string, details: Privat
   if (!accepted(verification.Ack) || blocking)
     return { success: false, sku, error: blocking?.message || issues(verification)[0]?.message || "eBay rejected the private listing review." };
 
-  // Use the same UUID after timeouts, retries and concurrent requests for the SKU.
-  const uuid = createHash("sha256").update("listing-writer-private-us:" + sku)
+  // Keep retries stable per draft. Older attempts retain their original UUID.
+  const key = details.draftId
+    ? "listing-writer-private-us-draft:" + details.draftId
+    : "listing-writer-private-us:" + sku;
+  const uuid = createHash("sha256").update(key)
     .digest("hex").slice(0, 32).toUpperCase();
   const result = await tradingRequest(accessToken, "AddFixedPriceItem", {
     Item: { ...item, UUID: uuid },

@@ -100,12 +100,12 @@ export async function deleteEbayAccountData(userId: string) {
   }
 }
 
-export async function saveEbayListingId(handle: string | undefined, sku: string, listingId: string) {
+export async function saveEbayListingId(handle: string | undefined, sku: string, listingId: string, draftId?: string) {
   const id = sessionId(handle);
   if (!id) return;
   const { error } = await db().from("lister_ebay_listings").upsert(
-    { connection_id: id, sku, listing_id: listingId },
-    { onConflict: "connection_id,sku" },
+    { connection_id: id, sku, listing_id: listingId, ...(draftId && { draft_id: draftId }) },
+    { onConflict: "connection_id,listing_id" },
   );
   if (error) throw new Error("Could not save the eBay listing ID.");
 }
@@ -114,7 +114,7 @@ export async function readEbayListingIds(handle?: string) {
   const id = sessionId(handle);
   if (!id || !(await readEbayConnection(handle))) return [];
   const { data, error } = await db().from("lister_ebay_listings")
-    .select("sku,listing_id").eq("connection_id", id);
+    .select("sku,listing_id,draft_id").eq("connection_id", id);
   if (error) throw new Error("Could not read the eBay listing IDs.");
   return data;
 }

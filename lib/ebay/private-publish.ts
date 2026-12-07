@@ -89,7 +89,7 @@ function requestItem(details: PrivateListing) {
     StartPrice: details.price.toFixed(2),
     Quantity: 1,
     SKU: details.sku,
-    InventoryTrackingMethod: "SKU",
+    InventoryTrackingMethod: "ItemID",
     PrivateListing: true,
     PictureDetails: { PictureURL: details.photos },
     ItemSpecifics: {

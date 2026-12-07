@@ -41,6 +41,8 @@ describe("private eBay publishing", () => {
     for (const index of [0, 1]) {
       const body = String(send.mock.calls[index][1]?.body);
       expect(body).toContain("<PrivateListing>true</PrivateListing>");
+      expect(body).toContain("<InventoryTrackingMethod>ItemID</InventoryTrackingMethod>");
+      expect(body).toContain("<SKU>BG-01</SKU>");
       expect(body).toContain("Game &amp; Expansion");
       expect(body).toContain("<UPC>012345678905</UPC>");
       expect(body).toContain("<ShippingProfileID>10001</ShippingProfileID>");

@@ -6,9 +6,10 @@ const options = {
     { id: "usual", name: "USPS Ground Advantage ($7.95), 2 day handling" },
     { id: "heavy", name: "Heavy shipping" },
   ],
-  payment: [{ id: "payment", name: "Managed Payments" }],
+  payment: [{ id: "payment", name: "eBay Payments:Immediate pay", immediatePay: true }],
   returns: [
-    { id: "return", name: "Returns Accepted,Seller,30 Days,Money Back#1" },
+    { id: "return", name: "30 days money back (259250514010)", buyerPaid30DayMoneyBack: true },
+    { id: "free-return", name: "free 30 days money back", buyerPaid30DayMoneyBack: false },
   ],
   locations: [{ id: "origin", name: "Hustle at Home Mom HQ · 84095 · US" }],
 };
@@ -41,4 +42,15 @@ it("allows absent measurements and rejects partial or invalid provided measureme
   expect(shippingSchema.safeParse({ ...defaults, weightOz: 8 }).success).toBe(
     true,
   );
+});
+
+it("leaves unverified payment and return defaults unselected and retains explicit selections", () => {
+  const unavailable = {
+    ...options,
+    payment: [{ id: "payment", name: "eBay Payments:Immediate pay" }],
+    returns: [{ id: "return", name: "30 days money back (259250514010)" }],
+  };
+  expect(applyShippingDefaults({}, unavailable)).toEqual({ locationKey: "origin" });
+  expect(applyShippingDefaults({ paymentPolicyId: "other", returnPolicyId: "free-return" }, options))
+    .toMatchObject({ paymentPolicyId: "other", returnPolicyId: "free-return" });
 });

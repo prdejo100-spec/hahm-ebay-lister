@@ -916,8 +916,8 @@ export interface AccountSetup {
 
 export interface AccountOptions {
   fulfillment: { id: string; name: string }[];
-  payment: { id: string; name: string }[];
-  returns: { id: string; name: string }[];
+  payment: { id: string; name: string; immediatePay?: boolean }[];
+  returns: { id: string; name: string; buyerPaid30DayMoneyBack?: boolean }[];
   locations: { id: string; name: string }[];
 }
 export async function createShippingOrigin(accessToken: string, zip: string): Promise<string> {
@@ -974,12 +974,23 @@ export async function fetchAccountOptions(
     }));
   return {
     fulfillment: rows(results[0], "fulfillmentPolicies", "fulfillmentPolicyId"),
-    payment: rows(results[1], "paymentPolicies", "paymentPolicyId"),
+    payment: (results[1].json?.paymentPolicies ?? []).map((policy: any) => ({
+      id: String(policy.paymentPolicyId),
+      name: String(policy.name || policy.paymentPolicyId),
+      immediatePay: policy.immediatePay === true &&
+        !policy.categoryTypes?.some((type: any) => type.name === "MOTORS_VEHICLES"),
+    })),
     returns: (results[2].json?.returnPolicies ?? [])
       .filter((policy: any) => policy.returnsAccepted === true)
       .map((policy: any) => ({
         id: String(policy.returnPolicyId),
         name: String(policy.name || policy.returnPolicyId),
+        buyerPaid30DayMoneyBack:
+          policy.returnPeriod?.value === 30 &&
+          policy.returnPeriod?.unit === "DAY" &&
+          policy.returnShippingCostPayer === "BUYER" &&
+          policy.refundMethod === "MONEY_BACK" &&
+          !policy.categoryTypes?.some((type: any) => type.name === "MOTORS_VEHICLES"),
       })),
     locations: (results[3].json?.locations ?? [])
       .filter((x: any) => x.merchantLocationStatus === "ENABLED")

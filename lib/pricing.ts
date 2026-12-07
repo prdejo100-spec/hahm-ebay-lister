@@ -18,12 +18,14 @@ import type { ListingResult } from "@/lib/types";
 // Parse the configured markup percent. Exposed with an injectable raw value so
 // tests don't have to mutate process.env.
 export function priceMarkupPercent(
-  raw: string | undefined = process.env.PRICE_MARKUP_PERCENT
+  raw: string | undefined = process.env.PRICE_MARKUP_PERCENT,
 ): number {
   if (raw === undefined || raw.trim() === "") return 0;
   const pct = Number(raw);
   if (!Number.isFinite(pct) || pct < 0) {
-    console.warn(`[pricing] ignoring invalid PRICE_MARKUP_PERCENT=${JSON.stringify(raw)}`);
+    console.warn(
+      `[pricing] ignoring invalid PRICE_MARKUP_PERCENT=${JSON.stringify(raw)}`,
+    );
     return 0;
   }
   return pct;
@@ -36,14 +38,35 @@ export function priceMarkupPercent(
 export function applyPriceMarkup(price: number, percent: number): number;
 export function applyPriceMarkup(
   price: ListingResult["suggested_price"],
-  percent: number
+  percent: number,
 ): ListingResult["suggested_price"];
 export function applyPriceMarkup(
   price: ListingResult["suggested_price"],
-  percent: number
+  percent: number,
 ): ListingResult["suggested_price"] {
   if (percent <= 0) return price;
   const n = typeof price === "string" ? parseFloat(price) : price;
   if (n === undefined || !Number.isFinite(n) || n <= 0) return price;
   return Math.round(n * (1 + percent / 100) * 100) / 100;
+}
+
+export function endPriceIn99(price: number): number;
+export function endPriceIn99(
+  price: ListingResult["suggested_price"],
+): ListingResult["suggested_price"];
+export function endPriceIn99(
+  price: ListingResult["suggested_price"],
+): ListingResult["suggested_price"] {
+  const amount = Number(price);
+  if (!Number.isFinite(amount) || amount <= 0) return price;
+  return Math.floor(amount) + 0.99;
+}
+
+export function has99PriceEnding(
+  price: ListingResult["suggested_price"],
+): boolean {
+  const amount = Number(price);
+  return (
+    Number.isFinite(amount) && amount > 0 && amount === endPriceIn99(amount)
+  );
 }

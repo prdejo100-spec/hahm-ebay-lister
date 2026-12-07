@@ -1,3 +1,4 @@
+import { has99PriceEnding } from "./pricing";
 import type { ItemGroup } from "./types";
 import { shippingSchema, skuSchema } from "./validation";
 import { validateAspects } from "./ebay/draft";
@@ -14,6 +15,8 @@ export function draftIssues(g: ItemGroup): string[] {
     Number(l.suggested_price) <= 0
   )
     issues.push("Enter a positive price.");
+  else if (!has99PriceEnding(l.suggested_price))
+    issues.push("Enter a price ending in .99.");
   if (
     !g.preparation ||
     g.preparation.categoryId !== l.category_id ||

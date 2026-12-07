@@ -1,3 +1,4 @@
+import { has99PriceEnding } from "@/lib/pricing";
 import { publishPrivateListing } from "./private-publish";
 import { LISTING_WRITER_ORIGIN_KEY } from "@/lib/shipping-origin";
 import { parseListing, shippingSchema, skuSchema } from "@/lib/validation";
@@ -1153,6 +1154,8 @@ export async function publishListing(
     throw new Error(
       "A title of 1–80 characters, description and positive price are required.",
     );
+  if (!has99PriceEnding(listing.suggested_price))
+    throw new Error("Enter a price ending in .99.");
   const photoUrls = sanitizeEbayImageUrls(input.imageUrls);
   if (
     !Number.isInteger(input.expectedPhotoCount) ||

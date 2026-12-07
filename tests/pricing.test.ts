@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyPriceMarkup, priceMarkupPercent } from "@/lib/pricing";
+import {
+  applyPriceMarkup,
+  endPriceIn99,
+  has99PriceEnding,
+  priceMarkupPercent,
+} from "@/lib/pricing";
 
 describe("priceMarkupPercent", () => {
   it("parses a configured percent", () => {
@@ -48,5 +53,21 @@ describe("applyPriceMarkup", () => {
     expect(applyPriceMarkup("", 40)).toBe("");
     expect(applyPriceMarkup("abc", 40)).toBe("abc");
     expect(applyPriceMarkup(-5, 40)).toBe(-5);
+  });
+});
+
+describe("listing price endings", () => {
+  it("keeps the whole-dollar amount and preserves missing price signals", () => {
+    expect(endPriceIn99(22)).toBe(22.99);
+    expect(endPriceIn99(22.25)).toBe(22.99);
+    expect(endPriceIn99(22.99)).toBe(22.99);
+    expect(endPriceIn99(0)).toBe(0);
+    expect(endPriceIn99(undefined)).toBeUndefined();
+  });
+
+  it("requires the reviewed amount to end in .99", () => {
+    expect(has99PriceEnding("22.99")).toBe(true);
+    expect(has99PriceEnding(22)).toBe(false);
+    expect(has99PriceEnding(22.991)).toBe(false);
   });
 });

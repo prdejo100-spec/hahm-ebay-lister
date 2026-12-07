@@ -8,6 +8,7 @@ import { loadAccountOptions } from "@/lib/account-options-client";
 import { apiPost } from "@/lib/api-client";
 import { draftIssues } from "@/lib/client-review";
 import { isStandardSizeAspect } from "@/lib/ebay/aspects";
+import { validEan, validUpc } from "@/lib/ebay/identifiers";
 interface Props {
   group: ItemGroup;
   photoById: (id: string) => Photo | undefined;
@@ -55,6 +56,13 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
     });
   };
   const specifics = l.item_specifics ?? {};
+  const upcName = Object.keys(specifics).find((name) => name.toLowerCase() === "upc");
+  const barcodeName = Object.keys(specifics).find(
+    (name) => name.toLowerCase() === "barcode" && Boolean(validUpc(specifics[name])),
+  );
+  const upc = (upcName && specifics[upcName]) || (barcodeName && specifics[barcodeName]) || "";
+  const invalidUpc = Boolean(upc.trim()) && !validUpc(upc) && !validEan(upc);
+
   // Empty required specifics block publishing; empty recommended ones hurt
   // search. Both are flagged and listed first so they're easy to find.
   const missingLevel = (name: string): "required" | "recommended" | "" => {
@@ -151,6 +159,23 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
       className="draft-controls"
     >
       <legend>Review eBay details</legend>
+      <label>
+        UPC
+        <input
+          type="text"
+          inputMode="numeric"
+          value={upc}
+          placeholder="12-digit barcode"
+          aria-invalid={invalidUpc || undefined}
+          onChange={(event) => {
+            const next = { ...specifics };
+            if (barcodeName) delete next[barcodeName];
+            if (upcName) delete next[upcName];
+            edit({ item_specifics: { UPC: event.target.value, ...next } });
+          }}
+        />
+        {invalidUpc && <small>Check the barcode digits, including any leading zero.</small>}
+      </label>
       <label>
         Clothing department
         <select
@@ -270,7 +295,7 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
             )}
           </p>
         )}
-        {names.map((name) => {
+        {names.filter((name) => name.toLowerCase() !== "upc" && name !== barcodeName).map((name) => {
           const meta = g.preparation?.aspects.find((a) => a.name === name);
           const missing = missingLevel(name);
           return (

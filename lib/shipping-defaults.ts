@@ -1,3 +1,4 @@
+import { LISTING_WRITER_ORIGIN_KEY } from "./shipping-origin";
 import type { AccountOptions } from "./ebay/publish";
 import type { ShippingSelection } from "./validation";
 const keys = {
@@ -18,6 +19,8 @@ export function applyShippingDefaults(
   options: AccountOptions,
 ): Partial<ShippingSelection> {
   const next = { ...current };
+  if (!next.locationKey && options.locations.some((location) => location.id === LISTING_WRITER_ORIGIN_KEY))
+    next.locationKey = LISTING_WRITER_ORIGIN_KEY;
   for (const key of Object.keys(keys) as (keyof typeof keys)[]) {
     if (next[key]) continue;
     const matches = options[keys[key]].filter((o) =>

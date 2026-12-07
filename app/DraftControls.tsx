@@ -8,6 +8,7 @@ import { loadAccountOptions } from "@/lib/account-options-client";
 import { apiPost } from "@/lib/api-client";
 import { draftIssues } from "@/lib/client-review";
 import { isStandardSizeAspect } from "@/lib/ebay/aspects";
+import { isUSShippingZip, LISTING_WRITER_ORIGIN_KEY } from "@/lib/shipping-origin";
 import { validEan, validUpc } from "@/lib/ebay/identifiers";
 interface Props {
   group: ItemGroup;
@@ -18,6 +19,8 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<AccountOptions>();
   const [error, setError] = useState("");
+  const [originZip, setOriginZip] = useState("");
+  const [originError, setOriginError] = useState("");
   const latest = useRef(g);
   latest.current = g;
   const defaultsRequested = useRef(false);
@@ -133,6 +136,26 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
       setBusy(false);
     }
   }
+  async function setShippingOrigin() {
+    setBusy(true);
+    setOriginError("");
+    try {
+      const response = await apiPost("/api/ebay/location", { zip: originZip.trim() });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not set shipping origin.");
+      const refreshed = await loadAccountOptions(true);
+      setOptions(refreshed);
+      const current = latest.current;
+      onGroupEdit(g.id, {
+        shipping: applyShippingDefaults({ ...current.shipping, locationKey: result.locationKey }, refreshed),
+      });
+    } catch (error) {
+      setOriginError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function research() {
     setBusy(true);
     setError("");
@@ -518,12 +541,24 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
             </label>
           ))}
         </details>
-        {!options?.locations.length && options && (
-          <p>
-            Create an inventory location with your real address in eBay before
-            publishing.
-          </p>
+        {options && !options.locations.some((location) => location.id === LISTING_WRITER_ORIGIN_KEY) && (
+          <div>
+            <label>
+              Shipping origin ZIP code
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                value={originZip}
+                onChange={(event) => setOriginZip(event.target.value)}
+              />
+            </label>
+            <button type="button" disabled={!isUSShippingZip(originZip.trim())} onClick={() => void setShippingOrigin()}>
+              Create default shipping origin
+            </button>
+          </div>
         )}
+        {originError && <p role="alert">{originError}</p>}
       </details>
       <button type="button" onClick={research}>
         Refresh comparable asking prices

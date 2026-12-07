@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { boundedFetch } from "@/lib/network";
+import { publishPrivateListing } from "@/lib/ebay/private-publish";
+
+vi.mock("@/lib/network", () => ({ boundedFetch: vi.fn() }));
+const send = vi.mocked(boundedFetch);
+const item = {
+  sku: "BG-01",
+  title: "Game & Expansion",
+  description: "Board game <sealed>",
+  conditionId: "1000",
+  categoryId: "180349",
+  price: 22,
+  zip: "77385",
+  photos: ["https://i.ebayimg.com/demo.jpg"],
+  specifics: { Theme: ["Games"] },
+  identifiers: { upc: "012345678905" },
+  shipping: {
+    fulfillmentPolicyId: "10001",
+    paymentPolicyId: "10002",
+    returnPolicyId: "10003",
+    locationKey: "origin",
+  },
+};
+const xml = (name: string, body: string) =>
+  new Response(`<${name}Response>${body}</${name}Response>`);
+const verifyOk = () => xml("VerifyAddFixedPriceItem", "<Ack>Success</Ack>");
+
+beforeEach(() => send.mockReset());
+
+describe("private eBay publishing", () => {
+  it("verifies and submits a private listing, then reads its live privacy flag", async () => {
+    send
+      .mockResolvedValueOnce(verifyOk())
+      .mockResolvedValueOnce(xml("AddFixedPriceItem", "<Ack>Success</Ack><ItemID>123456789012</ItemID>"))
+      .mockResolvedValueOnce(xml("GetItem", "<Ack>Success</Ack><Item><PrivateListing>true</PrivateListing></Item>"));
+
+    expect(await publishPrivateListing("token", item)).toEqual({
+      success: true, sku: item.sku, listingId: "123456789012",
+    });
+    for (const index of [0, 1]) {
+      const body = String(send.mock.calls[index][1]?.body);
+      expect(body).toContain("<PrivateListing>true</PrivateListing>");
+      expect(body).toContain("Game &amp; Expansion");
+      expect(body).toContain("<UPC>012345678905</UPC>");
+      expect(body).toContain("<ShippingProfileID>10001</ShippingProfileID>");
+    }
+  });
+
+  it("does not publish if eBay warns that the privacy setting is unsupported", async () => {
+    send.mockResolvedValueOnce(xml("VerifyAddFixedPriceItem",
+      "<Ack>Warning</Ack><Errors><LongMessage>Private listing is not supported</LongMessage></Errors>",
+    ));
+    expect(await publishPrivateListing("token", item)).toMatchObject({ success: false });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses the same UUID after an uncertain publication result", async () => {
+    for (let i = 0; i < 2; i++) {
+      send.mockResolvedValueOnce(verifyOk()).mockRejectedValueOnce(new Error("timeout"));
+      await expect(publishPrivateListing("token", item)).rejects.toThrow("timeout");
+    }
+    const uuid = (index: number) => String(send.mock.calls[index][1]?.body)
+      .match(/<UUID>([A-F0-9]{32})<\/UUID>/)?.[1];
+    expect(uuid(1)).toBeDefined();
+    expect(uuid(3)).toBe(uuid(1));
+  });
+
+  it("preserves the item ID and warns if the live privacy setting cannot be confirmed", async () => {
+    send
+      .mockResolvedValueOnce(verifyOk())
+      .mockResolvedValueOnce(xml("AddFixedPriceItem", "<Ack>Success</Ack><ItemID>123456789012</ItemID>"))
+      .mockResolvedValueOnce(xml("GetItem", "<Ack>Success</Ack><Item><PrivateListing>false</PrivateListing></Item>"));
+    const result = await publishPrivateListing("token", item);
+    expect(result).toMatchObject({ success: true, listingId: "123456789012" });
+    expect(result.warnings?.[0]).toContain("could not confirm Private listing");
+  });
+});

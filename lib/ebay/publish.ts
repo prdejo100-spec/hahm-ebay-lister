@@ -1,3 +1,4 @@
+import { publishPrivateListing } from "./private-publish";
 import { LISTING_WRITER_ORIGIN_KEY } from "@/lib/shipping-origin";
 import { parseListing, shippingSchema, skuSchema } from "@/lib/validation";
 import { verifyReview } from "@/lib/review";
@@ -1174,7 +1175,8 @@ export async function publishListing(
       "Choose an existing eBay return policy that accepts returns. Reload policies and select it again.",
     );
   const condition = listing.ebay_condition || "";
-  if (![...accepted].some((id) => CONDITION_ID_ENUM[id] === condition))
+  const conditionId = [...accepted].find((id) => CONDITION_ID_ENUM[id] === condition);
+  if (!conditionId)
     throw new Error("Select a condition supported by this category.");
   const aspects = Object.fromEntries(
     Object.entries(listing.item_specifics ?? {})
@@ -1201,6 +1203,24 @@ export async function publishListing(
     };
   const identifiers = extractProductIdentifiers(listing),
     brand = realBrand(listing);
+  if (process.env.EBAY_REQUIRE_PRIVATE_LISTINGS === "true") {
+    if (EBAY_MARKETPLACE_ID !== "EBAY_US" || EBAY_CURRENCY !== "USD")
+      throw new Error("Private publishing is currently available for the eBay US marketplace.");
+    const origin = await ebayRequest(
+      accessToken,
+      "GET",
+      `${EBAY_INV_BASE}/location/${encodeURIComponent(shipping.locationKey)}`,
+    );
+    const address = origin.json?.location?.address;
+    if (!origin.ok || address?.country !== "US" || !/^\d{5}(?:-\d{4})?$/.test(address?.postalCode ?? ""))
+      throw new Error("Choose a shipping origin with a verified US ZIP code before publishing.");
+    return publishPrivateListing(accessToken, {
+      sku, title: listing.title, description: listing.description,
+      categoryId: catId, conditionId: String(conditionId),
+      conditionNotes: listing.condition_notes, price, zip: address.postalCode,
+      photos: photoUrls, specifics: aspects, identifiers, shipping,
+    });
+  }
   const inventoryItem = {
     product: {
       title: listing.title,

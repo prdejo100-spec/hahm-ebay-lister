@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { ItemGroup, Photo } from "@/lib/types";
 import type { AccountOptions } from "@/lib/ebay/publish";
-import { applyShippingDefaults } from "@/lib/shipping-defaults";
+import { applyShippingDefaults, readDefaultShippingPolicy } from "@/lib/shipping-defaults";
 import { requestText } from "@/lib/text-dialog";
 import { loadAccountOptions } from "@/lib/account-options-client";
 import { apiPost } from "@/lib/api-client";
@@ -127,7 +127,7 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
       const options = await loadAccountOptions(refresh);
       setOptions(options);
       const current = latest.current;
-      const shipping = applyShippingDefaults(current.shipping ?? {}, options);
+      const shipping = applyShippingDefaults(current.shipping ?? {}, options, readDefaultShippingPolicy());
       if (JSON.stringify(shipping) !== JSON.stringify(current.shipping ?? {}))
         onGroupEdit(g.id, { shipping });
     } catch (e) {
@@ -147,7 +147,7 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
       setOptions(refreshed);
       const current = latest.current;
       onGroupEdit(g.id, {
-        shipping: applyShippingDefaults({ ...current.shipping, locationKey: result.locationKey }, refreshed),
+        shipping: applyShippingDefaults({ ...current.shipping, locationKey: result.locationKey }, refreshed, readDefaultShippingPolicy()),
       });
     } catch (error) {
       setOriginError((error as Error).message);

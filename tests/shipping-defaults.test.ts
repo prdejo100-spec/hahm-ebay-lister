@@ -54,3 +54,16 @@ it("leaves unverified payment and return defaults unselected and retains explici
   expect(applyShippingDefaults({ paymentPolicyId: "other", returnPolicyId: "free-return" }, options))
     .toMatchObject({ paymentPolicyId: "other", returnPolicyId: "free-return" });
 });
+
+it("uses the exact What A Sale free-shipping policy until a buyer-facing override is selected", () => {
+  const store = {
+    ...options,
+    fulfillment: [
+      { id: "ground", name: "Flat:USPS Parcel Se(Free),2 business days#6" },
+      { id: "media", name: "Free Media Mail" },
+    ],
+  };
+  expect(applyShippingDefaults({}, store).fulfillmentPolicyId).toBe("ground");
+  expect(applyShippingDefaults({}, store, "media").fulfillmentPolicyId).toBe("media");
+  expect(applyShippingDefaults({ fulfillmentPolicyId: "media" }, store).fulfillmentPolicyId).toBe("media");
+});

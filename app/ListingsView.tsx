@@ -8,7 +8,7 @@ import {
   loadAccountOptions,
   clearAccountOptions,
 } from "@/lib/account-options-client";
-import { applyShippingDefaults } from "@/lib/shipping-defaults";
+import { applyShippingDefaults, resolveDefaultShippingPolicy, readDefaultShippingPolicy, DEFAULT_SHIPPING_POLICY_KEY } from "@/lib/shipping-defaults";
 import type { AccountOptions } from "@/lib/ebay/publish";
 import type { QueueProgress } from "@/lib/batch-queue";
 import type { ItemGroup, ListingResult, Photo } from "@/lib/types";
@@ -62,15 +62,9 @@ export function ListingsView(props: ListingsViewProps) {
   const [optionsError, setOptionsError] = useState("");
   const [bulkShipping, setBulkShipping] = useState("");
   const [defaultShipping, setDefaultShipping] = useState("");
-  const defaultShippingKey = "listing-writer:default-shipping-policy";
   useEffect(() => {
-    try {
-      setDefaultShipping(localStorage.getItem(defaultShippingKey) ?? "");
-    } catch {
-      // This browser may disable local storage.
-    }
+    setDefaultShipping(readDefaultShippingPolicy());
   }, []);
-
   const [bulkCondition, setBulkCondition] = useState("");
   const [bulkNotice, setBulkNotice] = useState("");
   const latest = useRef(props);
@@ -265,20 +259,20 @@ export function ListingsView(props: ListingsViewProps) {
             Default shipping policy
             <select
               disabled={active}
-              value={options.fulfillment.some((policy) => policy.id === defaultShipping) ? defaultShipping : ""}
+              value={resolveDefaultShippingPolicy(options.fulfillment, defaultShipping) ?? ""}
               onChange={(event) => {
                 const id = event.target.value;
                 setDefaultShipping(id);
                 try {
-                  if (id) localStorage.setItem(defaultShippingKey, id);
-                  else localStorage.removeItem(defaultShippingKey);
-                  setBulkNotice(id ? "Default shipping policy saved for this browser." : "Default shipping policy cleared.");
+                  if (id) localStorage.setItem(DEFAULT_SHIPPING_POLICY_KEY, id);
+                  else localStorage.removeItem(DEFAULT_SHIPPING_POLICY_KEY);
+                  setBulkNotice(id ? "Default shipping policy saved for this browser." : "Saved browser preference reset.");
                 } catch {
                   setBulkNotice("This browser couldn't save the default for future sessions.");
                 }
               }}
             >
-              <option value="">Choose a default</option>
+              <option value="">Reset saved preference</option>
               {options.fulfillment.map((policy) => (
                 <option key={policy.id} value={policy.id}>{policy.name}</option>
               ))}

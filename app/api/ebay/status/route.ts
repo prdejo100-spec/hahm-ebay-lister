@@ -15,5 +15,10 @@ export async function GET(req: NextRequest) {
 
   const configured = isEbayConfigured();
   const conn = await openConnection(req.cookies.get(EBAY_COOKIE)?.value);
-  return NextResponse.json({ configured, connected: Boolean(conn), managed: managedEbayConnections() });
+  return NextResponse.json({
+    configured,
+    connected: Boolean(conn),
+    managed: managedEbayConnections(),
+    allowsRepeatedSkus: process.env.EBAY_REQUIRE_PRIVATE_LISTINGS === "true",
+  });
 }

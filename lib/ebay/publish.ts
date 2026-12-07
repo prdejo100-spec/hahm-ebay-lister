@@ -1,3 +1,4 @@
+import { LISTING_WRITER_ORIGIN_KEY } from "@/lib/shipping-origin";
 import { parseListing, shippingSchema, skuSchema } from "@/lib/validation";
 import { verifyReview } from "@/lib/review";
 import { validateAspects } from "./draft";
@@ -918,6 +919,35 @@ export interface AccountOptions {
   returns: { id: string; name: string }[];
   locations: { id: string; name: string }[];
 }
+export async function createShippingOrigin(accessToken: string, zip: string): Promise<string> {
+  const url = `${EBAY_INV_BASE}/location/${LISTING_WRITER_ORIGIN_KEY}`;
+  const existing = await ebayRequest(accessToken, "GET", url);
+  if (existing.ok) {
+    const address = existing.json?.location?.address;
+    if (address?.postalCode !== zip || address?.country !== "US")
+      throw new Error("The Listing Writer origin already uses a different ZIP code. Update it in eBay before replacing it.");
+    if (existing.json?.merchantLocationStatus !== "ENABLED") {
+      const enabled = await ebayRequest(accessToken, "POST", url + "/enable");
+      if (!enabled.ok) throw new Error(`eBay could not enable the shipping origin (HTTP ${enabled.status}).`);
+    }
+    return LISTING_WRITER_ORIGIN_KEY;
+  }
+  if (existing.status !== 404)
+    throw new Error(`eBay could not check the shipping origin (HTTP ${existing.status}).`);
+
+  const created = await ebayRequest(accessToken, "POST", url, {
+    body: {
+      name: "Listing Writer shipping origin",
+      merchantLocationStatus: "ENABLED",
+      locationTypes: ["WAREHOUSE"],
+      location: { address: { postalCode: zip, country: "US" } },
+    },
+  });
+  if (!created.ok)
+    throw new Error(`eBay could not create the shipping origin (HTTP ${created.status}). Reload policies before retrying.`);
+  return LISTING_WRITER_ORIGIN_KEY;
+}
+
 export async function fetchAccountOptions(
   accessToken: string,
 ): Promise<AccountOptions> {

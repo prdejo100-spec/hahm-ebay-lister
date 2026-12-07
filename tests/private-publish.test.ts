@@ -49,6 +49,36 @@ describe("private eBay publishing", () => {
     }
   });
 
+  it("sends declared UTF-8 XML with the byte length and valid XML characters", async () => {
+    send.mockResolvedValueOnce(xml("VerifyAddFixedPriceItem", "<Ack>Failure</Ack>"));
+    await publishPrivateListing("token", {
+      ...item,
+      title: "Café & Tea ☕",
+      description: "Box\u0000 with café 🎲\n<sealed>\uD800",
+    });
+
+    const request = send.mock.calls[0][1];
+    const body = String(request?.body);
+    expect(body).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+    expect(body).toContain("<Title>Café &amp; Tea ☕</Title>");
+    expect(body).toContain("<Description>Box with café 🎲\n&lt;sealed&gt;</Description>");
+    expect(new Headers(request?.headers).get("Content-Length")).toBe(
+      String(Buffer.byteLength(body, "utf8")),
+    );
+    expect(body).toMatch(/<\/VerifyAddFixedPriceItemRequest>$/);
+  });
+
+  it("reports the eBay build and validation stage when the XML is rejected", async () => {
+    send.mockResolvedValueOnce(xml("VerifyAddFixedPriceItem",
+      "<Ack>Failure</Ack><Build>E1485_TEST</Build><Errors><ErrorCode>5</ErrorCode></Errors>",
+    ));
+    expect(await publishPrivateListing("token", item)).toMatchObject({
+      success: false,
+      error: "eBay 5: eBay could not parse the XML during listing validation (eBay build E1485_TEST).",
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("does not publish if eBay warns that the privacy setting is unsupported", async () => {
     send.mockResolvedValueOnce(xml("VerifyAddFixedPriceItem",
       "<Ack>Warning</Ack><Errors><LongMessage>Private listing is not supported</LongMessage></Errors>",

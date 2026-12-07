@@ -29,16 +29,21 @@ async function tradingRequest(
   call: "VerifyAddFixedPriceItem" | "AddFixedPriceItem" | "GetItem",
   payload: Record<string, unknown>,
 ) {
-  const body = xml.build({
+  const payloadXml = xml.build({
     [call + "Request"]: {
       "@_xmlns": "urn:ebay:apis:eBLBaseComponents",
       ...payload,
     },
   });
+  // XML 1.0 excludes some pasted control characters and unpaired surrogates.
+  // The Unicode flag preserves valid supplementary characters, including emoji.
+  const cleanXml = payloadXml.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
+  const body = '<?xml version="1.0" encoding="UTF-8"?>' + cleanXml;
   const response = await boundedFetch("https://api.ebay.com/ws/api.dll", {
     method: "POST",
     headers: {
       "Content-Type": "text/xml; charset=utf-8",
+      "Content-Length": String(Buffer.byteLength(body, "utf8")),
       "X-EBAY-API-CALL-NAME": call,
       "X-EBAY-API-SITEID": "0",
       "X-EBAY-API-COMPATIBILITY-LEVEL": "1489",
@@ -114,9 +119,15 @@ function requestItem(details: PrivateListing) {
 
 const accepted = (ack: unknown) => ack === "Success" || ack === "Warning";
 
-function issues(result: any): { message: string; privateSetting: boolean }[] {
+function issues(result: any, stage: string): { message: string; privateSetting: boolean }[] {
   const errors = Array.isArray(result.Errors) ? result.Errors : result.Errors ? [result.Errors] : [];
   return errors.map((error: any) => {
+    if (error.ErrorCode === "5") {
+      const build = typeof result.Build === "string" && /^[A-Za-z0-9_-]+$/.test(result.Build)
+        ? ` (eBay build ${result.Build})`
+        : "";
+      return { message: `eBay 5: eBay could not parse the XML during ${stage}${build}.`, privateSetting: false };
+    }
     const message = String(error.LongMessage || error.ShortMessage || "").trim();
     return {
       message: [error.ErrorCode ? `eBay ${error.ErrorCode}` : "", message].filter(Boolean).join(": "),
@@ -129,9 +140,10 @@ export async function publishPrivateListing(accessToken: string, details: Privat
   const sku = details.sku;
   const item = requestItem(details);
   const verification = await tradingRequest(accessToken, "VerifyAddFixedPriceItem", { Item: item });
-  const blocking = issues(verification).find((issue) => issue.privateSetting);
+  const reviewIssues = issues(verification, "listing validation");
+  const blocking = reviewIssues.find((issue) => issue.privateSetting);
   if (!accepted(verification.Ack) || blocking)
-    return { success: false, sku, error: blocking?.message || issues(verification)[0]?.message || "eBay rejected the private listing review." };
+    return { success: false, sku, error: blocking?.message || reviewIssues[0]?.message || "eBay rejected the private listing review." };
 
   // Keep retries stable per draft. Older attempts retain their original UUID.
   const key = details.draftId
@@ -146,7 +158,7 @@ export async function publishPrivateListing(accessToken: string, details: Privat
     ? result.ItemID
     : undefined;
   if (!accepted(result.Ack) || !listingId)
-    return { success: false, sku, error: issues(result)[0]?.message || "eBay did not confirm the listing. Check Seller Hub before retrying." };
+    return { success: false, sku, error: issues(result, "publication")[0]?.message || "eBay did not confirm the listing. Check Seller Hub before retrying." };
 
   try {
     const live = await tradingRequest(accessToken, "GetItem", { ItemID: listingId });

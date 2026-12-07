@@ -13,7 +13,8 @@ const options = {
   locations: [{ id: "origin", name: "Hustle at Home Mom HQ · 84095 · US" }],
 };
 it("uses verified account IDs for the requested defaults, without overwriting overrides", () => {
-  const defaults = applyShippingDefaults({}, options);
+  expect(applyShippingDefaults({}, options)).not.toHaveProperty("fulfillmentPolicyId");
+  const defaults = applyShippingDefaults({}, options, "usual");
   expect(defaults).toEqual({
     fulfillmentPolicyId: "usual",
     paymentPolicyId: "payment",
@@ -21,15 +22,15 @@ it("uses verified account IDs for the requested defaults, without overwriting ov
     locationKey: "origin",
   });
   expect(
-    applyShippingDefaults({ fulfillmentPolicyId: "heavy" }, options)
+    applyShippingDefaults({ fulfillmentPolicyId: "heavy" }, options, "usual")
       .fulfillmentPolicyId,
   ).toBe("heavy");
   expect(
-    applyShippingDefaults({}, { ...options, fulfillment: [] }),
+    applyShippingDefaults({}, { ...options, fulfillment: [] }, "usual"),
   ).not.toHaveProperty("fulfillmentPolicyId");
 });
 it("allows absent measurements and rejects partial or invalid provided measurements", () => {
-  const defaults = applyShippingDefaults({}, options);
+  const defaults = applyShippingDefaults({}, options, "usual");
   expect(shippingSchema.safeParse(defaults).success).toBe(true);
   expect(shippingSchema.safeParse({ ...defaults, weightOz: 0 }).success).toBe(
     false,

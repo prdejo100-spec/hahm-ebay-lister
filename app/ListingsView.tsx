@@ -61,6 +61,16 @@ export function ListingsView(props: ListingsViewProps) {
   const [options, setOptions] = useState<AccountOptions>();
   const [optionsError, setOptionsError] = useState("");
   const [bulkShipping, setBulkShipping] = useState("");
+  const [defaultShipping, setDefaultShipping] = useState("");
+  const defaultShippingKey = "listing-writer:default-shipping-policy";
+  useEffect(() => {
+    try {
+      setDefaultShipping(localStorage.getItem(defaultShippingKey) ?? "");
+    } catch {
+      // This browser may disable local storage.
+    }
+  }, []);
+
   const [bulkCondition, setBulkCondition] = useState("");
   const [bulkNotice, setBulkNotice] = useState("");
   const latest = useRef(props);
@@ -95,11 +105,11 @@ export function ListingsView(props: ListingsViewProps) {
     if (!options) return;
     for (const g of groups) {
       if (!editable(g)) continue;
-      const shipping = applyShippingDefaults(g.shipping ?? {}, options);
+      const shipping = applyShippingDefaults(g.shipping ?? {}, options, defaultShipping);
       if (JSON.stringify(shipping) !== JSON.stringify(g.shipping ?? {}))
         latest.current.onGroupEdit(g.id, { shipping });
     }
-  }, [groups, options]);
+  }, [groups, options, defaultShipping]);
   const issues = (g: ItemGroup) => {
     const result = draftIssues(g);
     if (groups.some((other) => other.id !== g.id && other.sku === g.sku))
@@ -248,6 +258,34 @@ export function ListingsView(props: ListingsViewProps) {
             Retry policies
           </button>
         </p>
+      )}
+      {!!options?.fulfillment.length && (
+        <div className="batch-toolbar">
+          <label>
+            Default shipping policy
+            <select
+              disabled={active}
+              value={options.fulfillment.some((policy) => policy.id === defaultShipping) ? defaultShipping : ""}
+              onChange={(event) => {
+                const id = event.target.value;
+                setDefaultShipping(id);
+                try {
+                  if (id) localStorage.setItem(defaultShippingKey, id);
+                  else localStorage.removeItem(defaultShippingKey);
+                  setBulkNotice(id ? "Default shipping policy saved for this browser." : "Default shipping policy cleared.");
+                } catch {
+                  setBulkNotice("This browser couldn't save the default for future sessions.");
+                }
+              }}
+            >
+              <option value="">Choose a default</option>
+              {options.fulfillment.map((policy) => (
+                <option key={policy.id} value={policy.id}>{policy.name}</option>
+              ))}
+            </select>
+          </label>
+          <small>Applies to drafts without a shipping policy. Pick Media Mail on individual drafts when needed.</small>
+        </div>
       )}
       {table && (
         <div className="batch-toolbar">

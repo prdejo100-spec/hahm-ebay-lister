@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, Fragment } from "react";
-import { draftIssues } from "@/lib/client-review";
+import { batchDraftIssues } from "@/lib/client-review";
 import { ListingCard } from "./ListingCard";
 import { downloadFile, listingsToCsv, listingsToJson } from "@/lib/export";
 import {
@@ -17,6 +17,7 @@ interface ListingsViewProps {
   groups: ItemGroup[];
   photoById: (id: string) => Photo | undefined;
   ebayConnected: boolean;
+  allowsRepeatedSkus: boolean;
   onGroupEdit: (id: string, patch: Partial<ItemGroup>) => void;
   onEdit: (groupId: string, patch: Partial<ListingResult>) => void;
   onRenameSku: (groupId: string, sku: string) => void;
@@ -44,6 +45,7 @@ export function ListingsView(props: ListingsViewProps) {
     groups,
     photoById,
     ebayConnected,
+    allowsRepeatedSkus,
     onEdit,
     onGroupEdit,
     onRenameSku,
@@ -104,12 +106,7 @@ export function ListingsView(props: ListingsViewProps) {
         latest.current.onGroupEdit(g.id, { shipping });
     }
   }, [groups, options, defaultShipping]);
-  const issues = (g: ItemGroup) => {
-    const result = draftIssues(g);
-    if (groups.some((other) => other.id !== g.id && other.sku === g.sku))
-      result.push("Another item has this SKU.");
-    return result;
-  };
+  const issues = (g: ItemGroup) => batchDraftIssues(g, groups, allowsRepeatedSkus);
   const ready = groups.filter((g) => editable(g) && !issues(g).length);
   const done = groups.filter((g) => g.status === "done").length;
   const posted = groups.filter((g) => g.postStatus === "posted").length;

@@ -45,3 +45,17 @@ export function draftIssues(g: ItemGroup): string[] {
     issues.push("Select 1–24 photos for this item.");
   return issues;
 }
+
+export function batchDraftIssues(
+  group: ItemGroup,
+  groups: readonly ItemGroup[],
+  allowsRepeatedSkus: boolean,
+): string[] {
+  const issues = draftIssues(group);
+  if (
+    !allowsRepeatedSkus &&
+    groups.some((other) => other.id !== group.id && other.sku === group.sku)
+  )
+    issues.push("Another item in this batch has the same SKU.");
+  return issues;
+}

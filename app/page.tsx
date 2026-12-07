@@ -19,7 +19,7 @@ import {
   clearDraft,
 } from "@/lib/draft-store";
 import { processFiles } from "@/lib/intake";
-import { draftIssues } from "@/lib/client-review";
+import { batchDraftIssues } from "@/lib/client-review";
 import { apiGet, apiPost } from "@/lib/api-client";
 import {
   getAnalysisEffort,
@@ -105,6 +105,7 @@ export default function Home() {
   const [skuStart, setSkuStart] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [ebayConnected, setEbayConnected] = useState(false);
+  const [allowsRepeatedSkus, setAllowsRepeatedSkus] = useState(false);
   const [restored, setRestored] = useState(false);
   const [saveStatus, setSaveStatus] = useState("Loading saved work…");
   const managedEbay = useRef(false);
@@ -278,6 +279,7 @@ export default function Home() {
         .then(async (d) => {
           if (!active || current !== request) return;
           setEbayConnected(Boolean(d.connected));
+          setAllowsRepeatedSkus(d.allowsRepeatedSkus === true);
           managedEbay.current = d.managed === true;
           if (!managedEbay.current) return;
           if (!d.connected) {
@@ -779,11 +781,7 @@ export default function Home() {
         inFlight.current.has(groupId)
       )
         return;
-      const issues = draftIssues(group);
-      if (
-        groupsRef.current.some((g) => g.id !== groupId && g.sku === group.sku)
-      )
-        issues.push("Another item in this batch has the same SKU.");
+      const issues = batchDraftIssues(group, groupsRef.current, allowsRepeatedSkus);
       if (issues.length) {
         editGroup(groupId, {
           postStatus: "error",
@@ -949,7 +947,7 @@ export default function Home() {
         inFlight.current.delete(groupId);
       }
     },
-    [photoMap, orphanIds, binPrefix, skuStart],
+    [photoMap, orphanIds, binPrefix, skuStart, allowsRepeatedSkus],
   );
 
   const postAll = async (selected?: string[]) => {
@@ -959,7 +957,7 @@ export default function Home() {
           (!selected || selected.includes(g.id)) &&
           g.status === "done" &&
           g.postStatus !== "posted" &&
-          !draftIssues(g).length,
+          !batchDraftIssues(g, groupsRef.current, allowsRepeatedSkus).length,
       )
       .map((g) => g.id);
     await startQueue(ready, "post", postGroup);
@@ -1251,6 +1249,7 @@ export default function Home() {
           groups={usableGroups}
           photoById={photoById}
           ebayConnected={ebayConnected}
+          allowsRepeatedSkus={allowsRepeatedSkus}
           onEdit={editListing}
           onGroupEdit={(id, patch) => {
             const current = groupsRef.current.find((g) => g.id === id);

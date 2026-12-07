@@ -176,37 +176,39 @@ export function DraftControls({ group: g, photoById, onGroupEdit }: Props) {
         />
         {invalidUpc && <small>Check the barcode digits, including any leading zero.</small>}
       </label>
-      <label>
-        Clothing department
-        <select
-          aria-label="Clothing department"
-          value={
-            l.category?.startsWith("womens_")
-              ? "Women"
-              : l.category?.startsWith("mens_")
-                ? "Men"
-                : ""
-          }
-          onChange={(e) => {
-            const family = (l.category || "clothing").replace(
-              /^(womens|mens)_/,
-              "",
-            );
-            edit({
-              category: e.target.value
-                ? (e.target.value === "Women" ? "womens_" : "mens_") + family
-                : "accessory",
-              category_id: "",
-              ebay_condition: "",
-              item_specifics: { ...specifics, Department: e.target.value },
-            });
-          }}
-        >
-          <option value="">Not established / other</option>
-          <option>Women</option>
-          <option>Men</option>
-        </select>
-      </label>
+      {/^(womens|mens)_/.test(l.category ?? "") && (
+        <label>
+          Clothing department
+          <select
+            aria-label="Clothing department"
+            value={
+              l.category?.startsWith("womens_")
+                ? "Women"
+                : l.category?.startsWith("mens_")
+                  ? "Men"
+                  : ""
+            }
+            onChange={(e) => {
+              const family = (l.category || "clothing").replace(
+                /^(womens|mens)_/,
+                "",
+              );
+              edit({
+                category: e.target.value
+                  ? (e.target.value === "Women" ? "womens_" : "mens_") + family
+                  : "accessory",
+                category_id: "",
+                ebay_condition: "",
+                item_specifics: { ...specifics, Department: e.target.value },
+              });
+            }}
+          >
+            <option value="">Not established / other</option>
+            <option>Women</option>
+            <option>Men</option>
+          </select>
+        </label>
+      )}
       {!!g.preparation?.suggestions?.length && (
         <label>
           Suggested category

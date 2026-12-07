@@ -1011,6 +1011,8 @@ export async function fetchAccountOptions(
 // ── The full publish flow for one item ───────────────────────────────────────
 
 export interface PublishInput {
+  draftId?: string;
+  legacySkuAttempt?: boolean;
   shipping?: import("@/lib/validation").ShippingSelection;
   review?: { categoryId: string; expiresAt: number; signature: string };
   expectedPhotoCount?: number;
@@ -1205,16 +1207,6 @@ export async function publishListing(
     );
   const issues = validateAspects(aspects, meta);
   if (issues.length) throw new Error(issues.join("; "));
-  const existing = await findPublishedOffer(accessToken, sku);
-  if (existing)
-    return {
-      success: false,
-      sku,
-      alreadyListed: true,
-      ...existing,
-      error:
-        "This SKU is already live. Open the existing listing to confirm the previous attempt before posting again.",
-    };
   const identifiers = extractProductIdentifiers(listing),
     brand = realBrand(listing);
   if (process.env.EBAY_REQUIRE_PRIVATE_LISTINGS === "true") {
@@ -1229,12 +1221,23 @@ export async function publishListing(
     if (!origin.ok || address?.country !== "US" || !/^\d{5}(?:-\d{4})?$/.test(address?.postalCode ?? ""))
       throw new Error("Choose a shipping origin with a verified US ZIP code before publishing.");
     return publishPrivateListing(accessToken, {
-      sku, title: listing.title, description: listing.description,
+      sku, draftId: input.legacySkuAttempt ? undefined : input.draftId,
+      title: listing.title, description: listing.description,
       categoryId: catId, conditionId: String(conditionId),
       conditionNotes: listing.condition_notes, price, zip: address.postalCode,
       photos: photoUrls, specifics: aspects, identifiers, shipping,
     });
   }
+  const existing = await findPublishedOffer(accessToken, sku);
+  if (existing)
+    return {
+      success: false,
+      sku,
+      alreadyListed: true,
+      ...existing,
+      error:
+        "This SKU is already live. Open the existing listing to confirm the previous attempt before posting again.",
+    };
   const inventoryItem = {
     product: {
       title: listing.title,

@@ -60,12 +60,25 @@ describe("private eBay publishing", () => {
   it("reuses the same UUID after an uncertain publication result", async () => {
     for (let i = 0; i < 2; i++) {
       send.mockResolvedValueOnce(verifyOk()).mockRejectedValueOnce(new Error("timeout"));
-      await expect(publishPrivateListing("token", item)).rejects.toThrow("timeout");
+      await expect(publishPrivateListing("token", { ...item, draftId: "draft-one" })).rejects.toThrow("timeout");
     }
     const uuid = (index: number) => String(send.mock.calls[index][1]?.body)
       .match(/<UUID>([A-F0-9]{32})<\/UUID>/)?.[1];
     expect(uuid(1)).toBeDefined();
     expect(uuid(3)).toBe(uuid(1));
+  });
+
+  it("uses separate publication IDs for drafts with the same SKU", async () => {
+    for (const draftId of ["draft-one", "draft-two"]) {
+      send.mockResolvedValueOnce(verifyOk()).mockRejectedValueOnce(new Error("timeout"));
+      await expect(publishPrivateListing("token", { ...item, draftId })).rejects.toThrow("timeout");
+    }
+    const posts = [1, 3].map((index) => String(send.mock.calls[index][1]?.body));
+    const uuids = posts.map((body) => body.match(/<UUID>([A-F0-9]{32})<\/UUID>/)?.[1]);
+    expect(posts.every((body) => body.includes("<SKU>BG-01</SKU>"))).toBe(true);
+    expect(uuids[0]).toBeDefined();
+    expect(uuids[1]).toBeDefined();
+    expect(uuids[1]).not.toBe(uuids[0]);
   });
 
   it("preserves the item ID and warns if the live privacy setting cannot be confirmed", async () => {

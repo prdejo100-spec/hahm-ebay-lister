@@ -37,6 +37,11 @@ async function handle(req: NextRequest) {
     );
   }
 
+  if (body.draftId !== undefined &&
+      (typeof body.draftId !== "string" || !/^[a-zA-Z0-9.-]{1,128}$/.test(body.draftId))) {
+    return NextResponse.json({ success: false, error: "Invalid draft ID." }, { status: 400 });
+  }
+
   // Mint a fresh access token from the encrypted connection cookie.
   let accessToken: string | null;
   try {
@@ -63,7 +68,7 @@ async function handle(req: NextRequest) {
     const result = await publishListing(accessToken, body);
     if (managedEbayConnections() && result.listingId && (result.success || result.alreadyListed)) {
       try {
-        await saveEbayListingId(req.cookies.get(EBAY_COOKIE)?.value, body.sku, result.listingId);
+        await saveEbayListingId(req.cookies.get(EBAY_COOKIE)?.value, body.sku, result.listingId, body.draftId);
       } catch {
         // eBay may already have published the listing. Report that outcome even
         // if saving its ID failed, so the UI does not encourage duplicate posts.

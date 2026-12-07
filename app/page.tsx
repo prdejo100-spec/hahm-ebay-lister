@@ -289,15 +289,19 @@ export default function Home() {
           const response = await apiGet("/api/ebay/listing-ids");
           if (!response.ok) return;
           const { listings } = await response.json() as {
-            listings: { sku: string; listing_id: string }[];
+            listings: { sku: string; listing_id: string; draft_id: string | null }[];
           };
           if (!active || current !== request) return;
-          const ids = new Map(listings.map((item) => [item.sku, item.listing_id]));
-          setGroups((groups) => groups.map((g) =>
-            g.postStatus === "posted" && g.listingId !== ids.get(g.sku)
-              ? { ...g, listingId: ids.get(g.sku) }
-              : g,
-          ));
+          const byDraft = new Map(listings.map((item) => [item.draft_id, item.listing_id]));
+          const legacyBySku = new Map(
+            listings.filter((item) => item.draft_id === null).map((item) => [item.sku, item.listing_id]),
+          );
+          setGroups((groups) => groups.map((g) => {
+            if (g.postStatus !== "posted") return g;
+            const listingId = byDraft.get(g.id) ??
+              (g.publicationAttemptUsesDraftId === undefined ? legacyBySku.get(g.sku) : undefined);
+            return g.listingId === listingId ? g : { ...g, listingId };
+          }));
         })
         .catch(() => { if (active && current === request) setEbayConnected(false); });
     };
@@ -853,12 +857,16 @@ export default function Home() {
         if (imageUrls.length !== images.length)
           throw new Error("All selected photos must upload before posting.");
         const uploadWarnings: string[] = [];
+        const legacySkuAttempt = Boolean(
+          group.publicationAttemptSku && !group.publicationAttemptUsesDraftId,
+        );
         const uploaded = {
           ...group,
           imageUrls,
           uploadedPhotoIds: [...group.photoIds],
           postStatus: "posting" as const,
           publicationAttemptSku: group.sku,
+          publicationAttemptUsesDraftId: !legacySkuAttempt,
         };
         editGroup(groupId, uploaded);
         await saveDraft({
@@ -885,6 +893,8 @@ export default function Home() {
         for (let attempt = 0; ; attempt++) {
           const res = await apiPost("/api/ebay/publish", {
             sku: group.sku,
+            draftId: group.id,
+            legacySkuAttempt,
             listing: group.listing,
             imageUrls,
             shipping: group.shipping,

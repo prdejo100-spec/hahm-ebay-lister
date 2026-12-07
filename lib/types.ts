@@ -115,6 +115,7 @@ export interface ItemGroup {
   imageUrls?: string[];
   uploadedPhotoIds?: string[];
   publicationAttemptSku?: string;
+  publicationAttemptUsesDraftId?: boolean;
   evidencePhotoIds?: string[];
   // Market price check (fetched right after the listing is written)
   comps?: CompsSummary;

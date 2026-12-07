@@ -4,7 +4,11 @@ import { guardApiRequest } from "@/lib/api-guard";
 import { isEbayAppConfigured } from "@/lib/ebay/config";
 import { appToken } from "@/lib/ebay/taxonomy";
 import { searchComps } from "@/lib/ebay/comps";
-import { applyPriceMarkup, priceMarkupPercent } from "@/lib/pricing";
+import {
+  applyPriceMarkup,
+  endPriceIn99,
+  priceMarkupPercent,
+} from "@/lib/pricing";
 import type { ListingResult } from "@/lib/types";
 
 // One Browse-API search; quick.
@@ -40,13 +44,16 @@ export async function researchListing(input: unknown) {
     const comps = await withDeadline(25_000, async () =>
       searchComps(await appToken(), body.listing!),
     );
-    // The band stays raw market truth; the "use median" affordance carries the
-    // deployment's storewide markup so it matches analysis-suggested pricing.
-    const markup = priceMarkupPercent();
-    if (markup > 0 && comps.median !== undefined && comps.median > 0) {
+    // Keep the observed market prices and calculate a separate listing suggestion.
+    if (comps.median !== undefined && comps.median > 0) {
       return NextResponse.json({
         ok: true,
-        comps: { ...comps, listPrice: applyPriceMarkup(comps.median, markup) },
+        comps: {
+          ...comps,
+          listPrice: endPriceIn99(
+            applyPriceMarkup(comps.median, priceMarkupPercent()),
+          ),
+        },
       });
     }
     return NextResponse.json({ ok: true, comps });

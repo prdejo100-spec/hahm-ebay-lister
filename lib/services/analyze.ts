@@ -25,7 +25,7 @@ import {
 } from "@/lib/prompts";
 import { toImageBlock, type ImageBlock } from "@/lib/images";
 import { optimizeTitle } from "@/lib/titleOptimizer";
-import { applyPriceMarkup, priceMarkupPercent } from "@/lib/pricing";
+import { applyPriceMarkup, endPriceIn99, priceMarkupPercent } from "@/lib/pricing";
 import { resolveEffort, resolveModel, thinksByDefault } from "@/lib/models";
 import type { AnalyzeRequestBody, ListingResult } from "@/lib/types";
 
@@ -243,9 +243,8 @@ async function handle(input: unknown) {
         listing.title = optimizeTitle(listing);
         // Same principle for the optional storewide markup: applied pre-review,
         // so the price on the card is exactly the price that publishes.
-        listing.suggested_price = applyPriceMarkup(
-          listing.suggested_price,
-          priceMarkupPercent(),
+        listing.suggested_price = endPriceIn99(
+          applyPriceMarkup(listing.suggested_price, priceMarkupPercent()),
         );
         return NextResponse.json({ ok: true, listing, usage: currentUsage() });
       } catch (err) {

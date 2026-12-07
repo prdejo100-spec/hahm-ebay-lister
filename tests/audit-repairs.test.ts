@@ -149,7 +149,7 @@ function input(): PublishInput {
       condition: "GOOD",
       ebay_condition: "USED_EXCELLENT",
       category_id: "625",
-      suggested_price: 200,
+      suggested_price: 200.99,
       item_specifics: { Brand: "Canon" },
     },
     imageUrls: ["https://i.ebayimg.com/photo1.jpg"],
@@ -271,7 +271,7 @@ describe("publication preserves reviewed facts", () => {
     expect(inv.packageWeightAndSize.weight.value).toBe(24);
     const offer = writes.find((w) => w.url.endsWith("/offer"))!.body;
     expect(offer.categoryId).toBe("625");
-    expect(offer.pricingSummary.price.value).toBe("200.00");
+    expect(offer.pricingSummary.price.value).toBe("200.99");
     expect(offer.includeCatalogProductDetails).toBe(false);
   });
   it("does not try other condition grades when eBay rejects publication", async () => {

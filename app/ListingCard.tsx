@@ -2,6 +2,7 @@
 
 import { DraftControls } from "./DraftControls";
 import { draftIssues } from "@/lib/client-review";
+import { endPriceIn99 } from "@/lib/pricing";
 import { useEffect, useMemo, useState } from "react";
 import { SIZE_REQUIRED_CATEGORIES } from "@/lib/categories";
 import type { ItemGroup, ListingResult, Photo } from "@/lib/types";
@@ -235,14 +236,11 @@ export function ListingCard({
                     onClick={() =>
                       onEdit(group.id, {
                         suggested_price:
-                          group.comps!.listPrice ?? group.comps!.median,
+                          group.comps!.listPrice ?? endPriceIn99(group.comps!.median),
                       })
                     }
                   >
-                    {/* listPrice = median + the deployment's storewide markup */}
-                    {group.comps.listPrice !== undefined
-                      ? `use $${group.comps.listPrice.toFixed(2)} (median + markup)`
-                      : `use median $${group.comps.median.toFixed(2)}`}
+                    use ${formatPrice(group.comps.listPrice ?? endPriceIn99(group.comps.median))}
                   </button>
                 </span>
               )}

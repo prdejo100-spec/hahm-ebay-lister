@@ -142,3 +142,17 @@ export function realBrand(listing: ListingResult): string {
   }
   return b.slice(0, 65);
 }
+
+// The dedicated product UPC is authoritative. Avoid publishing a second copy
+// as an item specific, while retaining the original draft for review.
+export function withoutDuplicateUpc(
+  aspects: Record<string, string[]>,
+  upc?: string,
+): Record<string, string[]> {
+  if (!upc) return aspects;
+  return Object.fromEntries(Object.entries(aspects).flatMap(([name, values]) => {
+    if (!/^(upc|barcode)$/i.test(name.trim())) return [[name, values]];
+    const remaining = values.filter((value) => validUpc(value) !== upc);
+    return remaining.length ? [[name, remaining]] : [];
+  }));
+}

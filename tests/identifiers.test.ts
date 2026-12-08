@@ -84,3 +84,14 @@ describe("realBrand", () => {
     }
   );
 });
+
+test("removes a repeated UPC from published specifics while preserving other barcode values", async () => {
+  const { withoutDuplicateUpc } = await import("@/lib/ebay/identifiers");
+  const input = { UPC: ["012345678905"], Barcode: ["012345678905", "other"], Theme: ["Games"] };
+  expect(withoutDuplicateUpc(input, "012345678905")).toEqual({
+    Barcode: ["other"],
+    Theme: ["Games"],
+  });
+  expect(input.UPC).toEqual(["012345678905"]);
+  expect(withoutDuplicateUpc(input)).toEqual(input);
+});

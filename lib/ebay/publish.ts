@@ -39,6 +39,7 @@ import {
   extractProductIdentifiers,
   hasCatalogIdentifier,
   realBrand,
+  withoutDuplicateUpc,
 } from "./identifiers";
 import { parseMeasurements } from "@/lib/measurements";
 import { APPAREL_CATEGORIES, PANTS_CATEGORIES } from "@/lib/categories";
@@ -1209,6 +1210,7 @@ export async function publishListing(
   if (issues.length) throw new Error(issues.join("; "));
   const identifiers = extractProductIdentifiers(listing),
     brand = realBrand(listing);
+  const publishedAspects = withoutDuplicateUpc(aspects, identifiers.upc);
   if (process.env.EBAY_REQUIRE_PRIVATE_LISTINGS === "true") {
     if (EBAY_MARKETPLACE_ID !== "EBAY_US" || EBAY_CURRENCY !== "USD")
       throw new Error("Private publishing is currently available for the eBay US marketplace.");
@@ -1225,7 +1227,7 @@ export async function publishListing(
       title: listing.title, description: listing.description,
       categoryId: catId, conditionId: String(conditionId),
       conditionNotes: listing.condition_notes, price, zip: address.postalCode,
-      photos: photoUrls, specifics: aspects, identifiers, shipping,
+      photos: photoUrls, specifics: publishedAspects, identifiers, shipping,
     });
   }
   const existing = await findPublishedOffer(accessToken, sku);
@@ -1242,7 +1244,7 @@ export async function publishListing(
     product: {
       title: listing.title,
       description: listing.description,
-      aspects,
+      aspects: publishedAspects,
       imageUrls: photoUrls,
       ...(identifiers.upc ? { upc: [identifiers.upc] } : {}),
       ...(identifiers.ean ? { ean: [identifiers.ean] } : {}),
